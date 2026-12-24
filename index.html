@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>ប្រព័ន្ធខ្ចី-សងសៀវភៅពុម្ព • វិទ្យាល័យអរញ្ញរង្សី</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Animated Ambient Background -->
+  <div class="page-bg" aria-hidden="true">
+    <div class="bg-orb orb-1"></div>
+    <div class="bg-orb orb-2"></div>
+    <div class="bg-orb orb-3"></div>
+    <div class="bg-grid"></div>
+  </div>
+
+  <!-- Celebratory Confetti Layer -->
+  <div id="confettiLayer" class="confetti-layer" aria-hidden="true"></div>
+
+  <main class="container">
+    <!-- School Header -->
+    <header class="app-header anim-enter" style="--delay: 0ms;">
+      <div class="logo-badge" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
+          <path d="M8 7h8" />
+          <path d="M8 11h6" />
+        </svg>
+      </div>
+      <div class="header-text">
+        <p class="school-name">វិទ្យាល័យអរញ្ញរង្សី • សាលារៀនជំនាន់ថ្មី</p>
+        <h1>ប្រព័ន្ធខ្ចី-សងសៀវភៅពុម្ព</h1>
+      </div>
+    </header>
+
+    <!-- Setup Warning Banner -->
+    <div id="setupBanner" class="banner banner-warning hidden anim-pop" role="alert">
+      <div class="banner-row">
+        <svg class="icon-sm banner-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+          <path d="M12 9v4" />
+          <path d="M12 17h.01" />
+        </svg>
+        <div>
+          <strong>មិនទាន់ភ្ជាប់ Google Apps Script ទេ!</strong>
+          <p class="banner-desc">សូមបើកឯកសារ <code>Main Books/config.js</code> រួចដាក់ URL របស់ Web App ក្នុង <code>APPS_SCRIPT_URL</code>។</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Error / Info Banner -->
+    <div id="alertBanner" class="banner hidden" role="alert"></div>
+
+    <!-- Main Card -->
+    <section id="formCard" class="card anim-enter" style="--delay: 80ms;" aria-label="ទម្រង់ខ្ចី និងសងសៀវភៅពុម្ព">
+      <!-- Mode Tabs with Animated Sliding Pill -->
+      <div class="mode-tabs" role="tablist" aria-label="ជ្រើសរើសសកម្មភាព">
+        <div class="tab-slider" id="tabSlider" aria-hidden="true"></div>
+        <button
+          type="button"
+          id="tabBorrow"
+          class="mode-tab active"
+          role="tab"
+          aria-selected="true"
+          aria-controls="borrowForm"
+          data-mode="borrow"
+        >
+          <svg class="icon-tab" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+            <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+          </svg>
+          <span>ខ្ចីដើមឆ្នាំ</span>
+        </button>
+        <button
+          type="button"
+          id="tabReturn"
+          class="mode-tab"
+          role="tab"
+          aria-selected="false"
+          aria-controls="returnForm"
+          data-mode="return"
+        >
+          <svg class="icon-tab" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="9 14 4 9 9 4" />
+            <path d="M20 20v-7a4 4 0 0 0-4-4H4" />
+          </svg>
+          <span>សងចុងឆ្នាំ</span>
+        </button>
+      </div>
+
+      <!-- ================= BORROW FORM ================= -->
+      <form id="borrowForm" class="form-panel" novalidate autocomplete="off">
+        <div class="form-row-2">
+          <!-- Academic Year Combobox -->
+          <div class="field combobox-field" data-combo="borrowYear">
+            <label for="borrowYear">
+              <svg class="label-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect width="18" height="18" x="3" y="4" rx="2" ry="2" />
+                <line x1="16" x2="16" y1="2" y2="6" />
+                <line x1="8" x2="8" y1="2" y2="6" />
+                <line x1="3" x2="21" y1="10" y2="10" />
+              </svg>
+              <span>ឆ្នាំសិក្សា <span class="req">*</span></span>
+            </label>
+            <div class="combobox-anchor">
+              <div class="combobox-wrap">
+                <input
+                  type="text"
+                  id="borrowYear"
+                  placeholder="រើស (ឧ. ២០២៦-២០២៧)"
+                  aria-autocomplete="list"
+                  aria-controls="borrowYearDropdown"
+                  required
+                />
+                <button
+                  type="button"
+                  id="toggleBorrowYear"
+                  class="combobox-btn"
+                  aria-label="បើកបញ្ជីឆ្នាំសិក្សា"
+                >
+                  <svg class="chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="m6 9 6 6 6-6" />
+                  </svg>
+                </button>
+              </div>
+              <div id="borrowYearDropdown" class="combobox-dropdown hidden" role="listbox"></div>
+            </div>
+          </div>
+
+          <!-- Class Combobox -->
+          <div class="field combobox-field" data-combo="borrowClass">
+            <label for="borrowClass">
+              <svg class="label-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
+                <path d="M6 12v5c3 3 9 3 12 0v-5" />
+              </svg>
+              <span>ថ្នាក់ <span class="req">*</span></span>
+            </label>
+            <div class="combobox-anchor">
+              <div class="combobox-wrap">
+                <input
+                  type="text"
+                  id="borrowClass"
+                  placeholder="រើស ឬវាយ (ឧ. 10ឃ)"
+                  aria-autocomplete="list"
+                  aria-controls="borrowClassDropdown"
+                  required
+                />
+                <button
+                  type="button"
+                  id="toggleBorrowClass"
+                  class="combobox-btn"
+                  aria-label="បើកបញ្ជីថ្នាក់"
+                >
+                  <svg class="chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="m6 9 6 6 6-6" />
+                  </svg>
+                </button>
+              </div>
+              <div id="borrowClassDropdown" class="combobox-dropdown hidden" role="listbox"></div>
+            </div>
+          </div>
+        </div>
+
+        <p id="borrowClassHint" class="hint hidden"></p>
+
+        <!-- Student Name Combobox -->
+        <div class="field combobox-field" data-combo="borrowName">
+          <label for="borrowName">
+            <svg class="label-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+              <circle cx="12" cy="7" r="4" />
+            </svg>
+            <span>ឈ្មោះ (គោត្តនាម-នាម) <span class="req">*</span></span>
+          </label>
+          <div class="combobox-anchor">
+            <div class="combobox-wrap">
+              <input
+                type="text"
+                id="borrowName"
+                placeholder="ជ្រើសរើស ឬវាយឈ្មោះសិស្ស..."
+                aria-autocomplete="list"
+                aria-controls="borrowNameDropdown"
+                required
+              />
+              <button
+                type="button"
+                id="toggleBorrowName"
+                class="combobox-btn"
+                aria-label="បើកបញ្ជីឈ្មោះសិស្ស"
+              >
+                <svg class="chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </button>
+            </div>
+            <div id="borrowNameDropdown" class="combobox-dropdown hidden" role="listbox"></div>
+          </div>
+          <p id="borrowNameHint" class="hint hidden"></p>
+        </div>
+
+        <!-- Book Name & Book Code Pair -->
+        <div class="book-entry-box">
+          <div class="book-entry-header">
+            <span class="book-entry-title">
+              <svg class="label-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
+              </svg>
+              <span>ជ្រើសរើសសៀវភៅ និងកូដ</span>
+            </span>
+            <span id="borrowBookCountBadge" class="count-badge hidden">0 ក្បាល</span>
+          </div>
+
+          <div class="form-row-book">
+            <!-- Book Name Combobox -->
+            <div class="field combobox-field" data-combo="borrowBook">
+              <label for="borrowBook">ឈ្មោះសៀវភៅ <span class="req">*</span></label>
+              <div class="combobox-anchor">
+                <div class="combobox-wrap">
+                  <input
+                    type="text"
+                    id="borrowBook"
+                    placeholder="រើសមុខវិជ្ជា (ឧ. ភាសាខ្មែរ)"
+                    aria-autocomplete="list"
+                    aria-controls="bookDropdown"
+                  />
+                  <button
+                    type="button"
+                    id="toggleBookDropdown"
+                    class="combobox-btn"
+                    aria-label="បើកបញ្ជីឈ្មោះសៀវភៅ"
+                  >
+                    <svg class="chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </button>
+                </div>
+                <div id="bookDropdown" class="combobox-dropdown hidden" role="listbox"></div>
+              </div>
+            </div>
+
+            <!-- Book Code Input -->
+            <div class="field">
+              <label for="borrowCode">កូដសៀវភៅ <span class="req">*</span></label>
+              <input
+                type="text"
+                id="borrowCode"
+                inputmode="text"
+                placeholder="ឧ. 9778"
+              />
+            </div>
+          </div>
+
+          <button
+            type="button"
+            id="addBookBtn"
+            class="btn-add-book-full"
+            title="បន្ថែមសៀវភៅចូលបញ្ជី"
+          >
+            <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 12h14" />
+              <path d="M12 5v14" />
+            </svg>
+            <span>បន្ថែមសៀវភៅមួយក្បាលទៀត</span>
+          </button>
+
+          <!-- Added Books Queue -->
+          <div id="selectedBooksWrap" class="selected-books-wrap hidden" aria-live="polite">
+            <ul id="selectedBooksList" class="selected-books-list"></ul>
+          </div>
+        </div>
+
+        <button type="submit" id="borrowSubmitBtn" class="btn-submit btn-borrow">
+          <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+            <polyline points="17 21 17 13 7 13 7 21" />
+            <polyline points="7 3 7 8 15 8" />
+          </svg>
+          <span class="btn-label">រក្សាទុកការខ្ចីសៀវភៅ</span>
+        </button>
+      </form>
+
+      <!-- ================= RETURN FORM ================= -->
+      <form id="returnForm" class="form-panel hidden" novalidate autocomplete="off">
+        <div class="form-row-2">
+          <!-- Return Year Combobox -->
+          <div class="field combobox-field" data-combo="returnYear">
+            <label for="returnYear">
+              <svg class="label-icon label-icon-green" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect width="18" height="18" x="3" y="4" rx="2" ry="2" />
+                <line x1="16" x2="16" y1="2" y2="6" />
+                <line x1="8" x2="8" y1="2" y2="6" />
+                <line x1="3" x2="21" y1="10" y2="10" />
+              </svg>
+              <span>ឆ្នាំសិក្សា <span class="req">*</span></span>
+            </label>
+            <div class="combobox-anchor">
+              <div class="combobox-wrap">
+                <input
+                  type="text"
+                  id="returnYear"
+                  placeholder="រើស (ឧ. ២០២៦-២០២៧)"
+                  aria-autocomplete="list"
+                  aria-controls="returnYearDropdown"
+                  required
+                />
+                <button
+                  type="button"
+                  id="toggleReturnYear"
+                  class="combobox-btn"
+                  aria-label="បើកបញ្ជីឆ្នាំសិក្សា"
+                >
+                  <svg class="chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="m6 9 6 6 6-6" />
+                  </svg>
+                </button>
+              </div>
+              <div id="returnYearDropdown" class="combobox-dropdown hidden" role="listbox"></div>
+            </div>
+          </div>
+
+          <!-- Return Class Combobox -->
+          <div class="field combobox-field" data-combo="returnClass">
+            <label for="returnClass">
+              <svg class="label-icon label-icon-green" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
+                <path d="M6 12v5c3 3 9 3 12 0v-5" />
+              </svg>
+              <span>ថ្នាក់ <span class="req">*</span></span>
+            </label>
+            <div class="combobox-anchor">
+              <div class="combobox-wrap">
+                <input
+                  type="text"
+                  id="returnClass"
+                  placeholder="រើស ឬវាយ (ឧ. 10ឃ)"
+                  aria-autocomplete="list"
+                  aria-controls="returnClassDropdown"
+                  required
+                />
+                <button
+                  type="button"
+                  id="toggleReturnClass"
+                  class="combobox-btn"
+                  aria-label="បើកបញ្ជីថ្នាក់"
+                >
+                  <svg class="chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="m6 9 6 6 6-6" />
+                  </svg>
+                </button>
+              </div>
+              <div id="returnClassDropdown" class="combobox-dropdown hidden" role="listbox"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Return Student Name Combobox + Search -->
+        <div class="field combobox-field" data-combo="returnName">
+          <label for="returnName">
+            <svg class="label-icon label-icon-green" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+              <circle cx="12" cy="7" r="4" />
+            </svg>
+            <span>ឈ្មោះ (គោត្តនាម-នាម) <span class="req">*</span></span>
+          </label>
+          <div class="input-with-action">
+            <div class="combobox-anchor flex-grow">
+              <div class="combobox-wrap">
+                <input
+                  type="text"
+                  id="returnName"
+                  placeholder="រើស ឬវាយឈ្មោះសិស្ស..."
+                  aria-autocomplete="list"
+                  aria-controls="returnNameDropdown"
+                  required
+                />
+                <button
+                  type="button"
+                  id="toggleReturnName"
+                  class="combobox-btn"
+                  aria-label="បើកបញ្ជីឈ្មោះសិស្ស"
+                >
+                  <svg class="chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="m6 9 6 6 6-6" />
+                  </svg>
+                </button>
+              </div>
+              <div id="returnNameDropdown" class="combobox-dropdown hidden" role="listbox"></div>
+            </div>
+            <button type="button" id="checkBorrowedBtn" class="btn-secondary">
+              <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="8" />
+                <path d="m21 21-4.3-4.3" />
+              </svg>
+              <span>ស្វែងរក</span>
+            </button>
+          </div>
+          <p id="returnNameHint" class="hint hidden"></p>
+        </div>
+
+        <!-- Auto-loaded Borrowed Books List (Multi-Select) -->
+        <div id="borrowedListWrap" class="field hidden">
+          <div class="label-bar">
+            <label>
+              <svg class="label-icon label-icon-green" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="8" x2="21" y1="6" y2="6" />
+                <line x1="8" x2="21" y1="12" y2="12" />
+                <line x1="8" x2="21" y1="18" y2="18" />
+                <line x1="3" x2="3.01" y1="6" y2="6" />
+                <line x1="3" x2="3.01" y1="12" y2="12" />
+                <line x1="3" x2="3.01" y1="18" y2="18" />
+              </svg>
+              <span>ជ្រើសរើសសៀវភៅត្រូវសង</span>
+            </label>
+            <button type="button" id="toggleSelectAllBtn" class="mini-link-btn hidden">ជ្រើសទាំងអស់</button>
+          </div>
+          <div id="borrowedList" class="borrowed-list"></div>
+        </div>
+
+        <!-- Optional Manual / Direct Book Selection on Return -->
+        <div class="book-entry-box book-entry-return">
+          <div class="book-entry-header">
+            <span class="book-entry-title">
+              <svg class="label-icon label-icon-green" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
+              </svg>
+              <span>ឬជ្រើសសៀវភៅ និងកូដសងផ្ទាល់</span>
+            </span>
+          </div>
+          <div class="form-row-book">
+            <div class="field combobox-field" data-combo="returnBook">
+              <label for="returnBook">ឈ្មោះសៀវភៅ</label>
+              <div class="combobox-anchor">
+                <div class="combobox-wrap">
+                  <input
+                    type="text"
+                    id="returnBook"
+                    placeholder="រើសមុខវិជ្ជា..."
+                    aria-autocomplete="list"
+                    aria-controls="returnBookDropdown"
+                  />
+                  <button
+                    type="button"
+                    id="toggleReturnBook"
+                    class="combobox-btn"
+                    aria-label="បើកបញ្ជីឈ្មោះសៀវភៅ"
+                  >
+                    <svg class="chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </button>
+                </div>
+                <div id="returnBookDropdown" class="combobox-dropdown hidden" role="listbox"></div>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="returnCode">កូដសៀវភៅ</label>
+              <input
+                type="text"
+                id="returnCode"
+                inputmode="text"
+                placeholder="ឧ. 9778"
+              />
+            </div>
+          </div>
+        </div>
+
+        <button type="submit" id="returnSubmitBtn" class="btn-submit btn-return">
+          <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+            <polyline points="22 4 12 14.01 9 11.01" />
+          </svg>
+          <span class="btn-label">រក្សាទុកការសងសៀវភៅ</span>
+        </button>
+      </form>
+    </section>
+
+    <!-- Success Receipt Card -->
+    <section id="receiptCard" class="card receipt-card hidden" aria-live="polite">
+      <div class="receipt-icon" id="receiptIcon">
+        <svg class="checkmark-svg" viewBox="0 0 52 52" fill="none">
+          <circle class="checkmark-circle" cx="26" cy="26" r="24" stroke="currentColor" stroke-width="3" />
+          <path class="checkmark-check" d="M15 27l7.5 7.5L37.5 18" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </div>
+      <h2 id="receiptTitle">រក្សាទុកដោយជោគជ័យ!</h2>
+      <p id="receiptSubtitle" class="receipt-subtitle"></p>
+
+      <dl id="receiptDetails" class="receipt-grid"></dl>
+
+      <div id="receiptTags" class="receipt-tags"></div>
+
+      <button type="button" id="newEntryBtn" class="btn-submit btn-neutral">
+        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 12h14" />
+          <path d="M12 5v14" />
+        </svg>
+        <span class="btn-label">បញ្ចូលប្រតិបត្តិការថ្មី</span>
+      </button>
+    </section>
+  </main>
+
+  <!-- Animated Alert Popup Modal -->
+  <div id="popupOverlay" class="popup-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="popupTitle" aria-describedby="popupMessage">
+    <div id="popupDialog" class="popup-dialog">
+      <div id="popupIconWrap" class="popup-icon is-error" aria-hidden="true"></div>
+      <h3 id="popupTitle" class="popup-title">សេចក្តីជូនដំណឹង</h3>
+      <p id="popupMessage" class="popup-message"></p>
+      <button type="button" id="popupOkBtn" class="btn-submit popup-ok-btn">
+        <span class="btn-label">យល់ព្រម</span>
+      </button>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
