@@ -1,15 +1,26 @@
 (function () {
   'use strict';
 
-  const DEFAULT_SUBJECTS = [
+  const SUBJECTS_GRADE_7_9 = [
+    'ភាសាខ្មែរ',
+    'សិក្សាសង្គម',
+    'គណិតវិទ្យា',
+    'វិទ្យាសាស្ត្រ',
+    'អង់គ្លេស'
+  ];
+
+  const SUBJECTS_GRADE_10_12 = [
     'ភាសាខ្មែរ',
     'គណិតវិទ្យា',
     'រូបវិទ្យា',
     'គីមីវិទ្យា',
     'ជីវវិទ្យា',
     'ផែនដីវិទ្យា',
-    'សិក្សាសង្គម'
+    'សិក្សាសង្គម',
+    'អង់គ្លេស'
   ];
+
+  const ALL_DEFAULT_SUBJECTS = Array.from(new Set(SUBJECTS_GRADE_7_9.concat(SUBJECTS_GRADE_10_12)));
 
   const KHMER_DIGITS = ['០', '១', '២', '៣', '៤', '៥', '៦', '៧', '៨', '៩'];
 
@@ -26,16 +37,20 @@
   };
 
   const API_URL = String((window.APP_CONFIG && window.APP_CONFIG.APPS_SCRIPT_URL) || '').trim();
-  const CACHE_KEY = 'aranh_main_books_cache_v2';
+  const CACHE_KEY = 'aranh_main_books_cache_v3';
 
   const state = {
     mode: 'borrow',
     academicYears: getDefaultAcademicYears(),
     defaultYear: getCurrentAcademicYearKhmer(),
-    classes: [],              // [{ name, total, female }] (Khmer only, e.g. 7ក, 10ឃ)
+    classes: [],              // [{ name }] (Khmer only, e.g. 7ក, 10ឃ)
     studentsBySheetKey: {},   // key: `${normClass}__${normYear}` -> [{ no, name }]
     sheetKeys: [],            // existing tab keys already created in Google Sheet
-    books: DEFAULT_SUBJECTS.slice(),
+    subjectsByGrade: {
+      '7-9': SUBJECTS_GRADE_7_9.slice(),
+      '10-12': SUBJECTS_GRADE_10_12.slice()
+    },
+    books: ALL_DEFAULT_SUBJECTS.slice(),
     selectedBorrowItems: [],  // [{ bookName, bookCode }]
     borrowedItems: [],        // active borrowed books fetched from Sheet
     selectedReturnMap: {},    // map of normBookName -> item
@@ -151,6 +166,14 @@
         state.studentsBySheetKey = cached.studentsBySheetKey;
       }
       if (Array.isArray(cached.sheetKeys)) state.sheetKeys = cached.sheetKeys;
+      if (cached.subjectsByGrade && typeof cached.subjectsByGrade === 'object') {
+        if (Array.isArray(cached.subjectsByGrade['7-9']) && cached.subjectsByGrade['7-9'].length > 0) {
+          state.subjectsByGrade['7-9'] = cached.subjectsByGrade['7-9'];
+        }
+        if (Array.isArray(cached.subjectsByGrade['10-12']) && cached.subjectsByGrade['10-12'].length > 0) {
+          state.subjectsByGrade['10-12'] = cached.subjectsByGrade['10-12'];
+        }
+      }
       if (Array.isArray(cached.books) && cached.books.length > 0) state.books = cached.books;
     } catch (ignore) {}
   }
@@ -163,6 +186,7 @@
         classes: state.classes,
         studentsBySheetKey: state.studentsBySheetKey,
         sheetKeys: state.sheetKeys,
+        subjectsByGrade: state.subjectsByGrade,
         books: state.books,
         savedAt: Date.now()
       }));
@@ -247,11 +271,13 @@
       onSelect: (val) => {
         el.borrowClass.value = val;
         el.returnClass.value = val;
+        syncBooksForSelectedClass();
         updateBorrowClassHint();
         updateBorrowNameHint();
       },
       onInput: () => {
         el.returnClass.value = el.borrowClass.value;
+        syncBooksForSelectedClass();
         updateBorrowClassHint();
         updateBorrowNameHint();
       }
@@ -268,10 +294,12 @@
       onSelect: (val) => {
         el.returnClass.value = val;
         el.borrowClass.value = val;
+        syncBooksForSelectedClass();
         scheduleBorrowedLookup();
       },
       onInput: () => {
         el.borrowClass.value = el.returnClass.value;
+        syncBooksForSelectedClass();
         scheduleBorrowedLookup();
       }
     });
@@ -324,15 +352,15 @@
       }
     });
 
-    // Borrow Book Name combobox (selecting focuses Code input for fast workflow!)
+    // Borrow Book Name combobox (strictly filtered by grade: 7-9 vs 10-12!)
     bindCombobox({
       input: el.borrowBook,
       toggleBtn: el.toggleBookDropdown,
       dropdown: el.bookDropdown,
-      getItems: () => state.books.map((b) => ({ value: b, label: b })),
-      newBadgeText: '+ មុខវិជ្ជាថ្មី',
-      newBadgeClass: 'combobox-new-badge',
-      emptyText: 'វាយឈ្មោះសៀវភៅថ្មី (ឧ. ប្រវត្តិវិទ្យា)',
+      getItems: () => getSubjectsForClass(el.borrowClass.value).map((b) => ({ value: b, label: b })),
+      newBadgeText: '',
+      newBadgeClass: '',
+      emptyText: 'មុខវិជ្ជានេះមិនមានសម្រាប់ថ្នាក់ដែលបានជ្រើសទេ។',
       onSelect: (val) => {
         el.borrowBook.value = val;
         updateBorrowSubmitLabel();
@@ -356,11 +384,11 @@
             badge: 'កូដ ' + it.bookCode
           }));
         }
-        return state.books.map((b) => ({ value: b, label: b }));
+        return getSubjectsForClass(el.returnClass.value).map((b) => ({ value: b, label: b }));
       },
       newBadgeText: '',
       newBadgeClass: '',
-      emptyText: 'រកមិនឃើញមុខវិជ្ជានេះទេ',
+      emptyText: 'រកមិនឃើញមុខវិជ្ជានេះសម្រាប់ថ្នាក់នេះទេ',
       onSelect: (val) => {
         el.returnBook.value = val;
         const found = state.borrowedItems.find((it) => normalizeKhmer(it.bookName) === normalizeKhmer(val));
@@ -435,6 +463,17 @@
       el.borrowBook.focus();
       return;
     }
+    const allowedSubjects = getSubjectsForClass(el.borrowClass.value);
+    const gradeGroup = getGradeGroup(el.borrowClass.value);
+    if (gradeGroup && !allowedSubjects.some((s) => normalizeKhmer(s) === normalizeKhmer(bookName))) {
+      showAlert(
+        'error',
+        'មុខវិជ្ជា "' + bookName + '" មិនមានសម្រាប់ថ្នាក់ ' + cleanText(el.borrowClass.value) +
+        ' ទេ។ សូមជ្រើសរើសពីបញ្ជីមុខវិជ្ជាថ្នាក់ទី ' + (gradeGroup === '7-9' ? '7–9' : '10–12') + '។'
+      );
+      el.borrowBook.focus();
+      return;
+    }
     if (!bookCode) {
       showAlert('error', 'សូមបញ្ចូលកូដសៀវភៅសម្រាប់ "' + bookName + '" (ឧ. 9778)។');
       el.borrowCode.focus();
@@ -471,7 +510,8 @@
     el.borrowBookCountBadge.textContent = count + ' ក្បាល';
 
     state.selectedBorrowItems.forEach((item, idx) => {
-      const isNew = !state.books.some((b) => normalizeKhmer(b) === normalizeKhmer(item.bookName));
+      const allowedForClass = getSubjectsForClass(el.borrowClass.value);
+      const isNew = !allowedForClass.some((b) => normalizeKhmer(b) === normalizeKhmer(item.bookName));
       const li = document.createElement('li');
       li.className = 'book-chip';
       li.innerHTML =
@@ -745,7 +785,16 @@
         state.studentsBySheetKey = data.studentsBySheetKey;
       }
       if (Array.isArray(data.sheetKeys)) state.sheetKeys = data.sheetKeys;
+      if (data.subjectsByGrade && typeof data.subjectsByGrade === 'object') {
+        if (Array.isArray(data.subjectsByGrade['7-9']) && data.subjectsByGrade['7-9'].length > 0) {
+          state.subjectsByGrade['7-9'] = data.subjectsByGrade['7-9'];
+        }
+        if (Array.isArray(data.subjectsByGrade['10-12']) && data.subjectsByGrade['10-12'].length > 0) {
+          state.subjectsByGrade['10-12'] = data.subjectsByGrade['10-12'];
+        }
+      }
       if (Array.isArray(data.books) && data.books.length > 0) state.books = data.books;
+      syncBooksForSelectedClass();
 
       saveCache();
       updateBorrowClassHint();
@@ -1022,6 +1071,19 @@
     if (collected.error) return showAlert('error', collected.error);
     if (!collected.items || collected.items.length === 0) {
       return showAlert('error', 'សូមជ្រើសរើសឈ្មោះសៀវភៅ និងបញ្ចូលកូដសៀវភៅយ៉ាងតិច ១ ក្បាល។');
+    }
+
+    const gradeGroup = getGradeGroup(className);
+    if (gradeGroup) {
+      const allowed = getSubjectsForClass(className);
+      const invalid = collected.items.find((it) => !allowed.some((s) => normalizeKhmer(s) === normalizeKhmer(it.bookName)));
+      if (invalid) {
+        return showAlert(
+          'error',
+          'មុខវិជ្ជា "' + invalid.bookName + '" មិនមានសម្រាប់ថ្នាក់ ' + className +
+          ' ទេ។ សូមជ្រើសរើសពីបញ្ជីមុខវិជ្ជាថ្នាក់ទី ' + (gradeGroup === '7-9' ? '7–9' : '10–12') + '។'
+        );
+      }
     }
 
     const payload = {
@@ -1326,6 +1388,55 @@
   function formatAcademicYearKhmer(str) {
     const ascii = normalizeYearAscii(str);
     return toKhmerDigits(ascii);
+  }
+
+  function getGradeGroup(className) {
+    const ascii = toAsciiDigits(cleanText(className));
+    const m = ascii.match(/^(\d{1,2})/);
+    if (!m) return '';
+    const grade = Number(m[1]);
+    if (grade >= 7 && grade <= 9) return '7-9';
+    if (grade >= 10 && grade <= 12) return '10-12';
+    return '';
+  }
+
+  function getSubjectsForClass(className) {
+    const group = getGradeGroup(className);
+    if (group === '7-9') {
+      return state.subjectsByGrade['7-9'] || SUBJECTS_GRADE_7_9;
+    }
+    if (group === '10-12') {
+      return state.subjectsByGrade['10-12'] || SUBJECTS_GRADE_10_12;
+    }
+    return state.books;
+  }
+
+  function syncBooksForSelectedClass() {
+    const group = getGradeGroup(el.borrowClass.value);
+    if (!group) return;
+    const allowed = getSubjectsForClass(el.borrowClass.value);
+    const isAllowed = (name) => allowed.some((s) => normalizeKhmer(s) === normalizeKhmer(name));
+
+    // Remove queued borrow items that do not belong to the newly selected grade
+    const prevLen = state.selectedBorrowItems.length;
+    state.selectedBorrowItems = state.selectedBorrowItems.filter((it) => isAllowed(it.bookName));
+    if (state.selectedBorrowItems.length !== prevLen) {
+      renderSelectedBorrowItems();
+    }
+
+    const typedBorrow = cleanText(el.borrowBook.value);
+    if (typedBorrow && !isAllowed(typedBorrow)) {
+      el.borrowBook.value = '';
+    }
+
+    const typedReturn = cleanText(el.returnBook.value);
+    if (typedReturn && state.borrowedItems.length === 0 && !isAllowed(typedReturn)) {
+      el.returnBook.value = '';
+      el.returnCode.value = '';
+    }
+
+    updateBorrowSubmitLabel();
+    updateReturnSubmitLabel();
   }
 
   function normalizeClassKey(name) {

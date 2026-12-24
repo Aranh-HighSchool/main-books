@@ -32,15 +32,23 @@ const CONFIG = {
   YEARS_SHEET_NAME: 'AcademicYears',
   LOGS_SHEET_NAME: 'Logs',
   EXCLUDED_SHEETS: ['Books', 'AcademicYears', 'Logs', 'Template', 'Config', 'Settings', 'Summary', 'Dashboard'],
-  // មុខវិជ្ជាដើមទាំង ៧ តាមរូបភាពគំរូ
-  DEFAULT_SUBJECTS: [
+  // មុខវិជ្ជាតាមកម្រិតថ្នាក់ (7-9 និង 10-12)
+  SUBJECTS_GRADE_7_9: [
+    'ភាសាខ្មែរ',
+    'សិក្សាសង្គម',
+    'គណិតវិទ្យា',
+    'វិទ្យាសាស្ត្រ',
+    'អង់គ្លេស'
+  ],
+  SUBJECTS_GRADE_10_12: [
     'ភាសាខ្មែរ',
     'គណិតវិទ្យា',
     'រូបវិទ្យា',
     'គីមីវិទ្យា',
     'ជីវវិទ្យា',
     'ផែនដីវិទ្យា',
-    'សិក្សាសង្គម'
+    'សិក្សាសង្គម',
+    'អង់គ្លេស'
   ],
   DEFAULT_YEARS: ['២០២៥-២០២៦', '២០២៦-២០២៧', '២០២៧-២០២៨'],
   DEFAULT_CLASSES: [
@@ -181,7 +189,8 @@ function getInitData_() {
   const yearsSheet = getOrCreateYearsSheet_(ss);
   getOrCreateLogsSheet_(ss);
 
-  const books = readSimpleList_(booksSheet);
+  const subjectsByGrade = readSubjectsByGrade_(booksSheet);
+  const books = getUniqueSubjectsList_(subjectsByGrade['7-9'].concat(subjectsByGrade['10-12']));
   const academicYears = readSimpleList_(yearsSheet);
 
   const classMap = {};
@@ -229,6 +238,7 @@ function getInitData_() {
     classes: classes,
     sheetKeys: sheetKeys,
     studentsBySheetKey: studentsBySheetKey,
+    subjectsByGrade: subjectsByGrade,
     books: books
   };
 }
@@ -254,7 +264,7 @@ function getBorrowedBooks_(academicYear, className, studentName) {
     return { ok: true, sheetFound: true, studentFound: true, sheetName: sheet.getName(), items: [] };
   }
 
-  const lastCol = Math.max(layout.returnSigCol, 18);
+  const lastCol = layout.returnSigCol;
   const rowDisplays = sheet.getRange(studentRow, 1, 1, lastCol).getDisplayValues()[0];
   const items = [];
 
@@ -328,6 +338,24 @@ function handleBorrow_(payload) {
     const yearsSheet = getOrCreateYearsSheet_(ss);
     const logsSheet = getOrCreateLogsSheet_(ss);
 
+    // Validate subjects match the class grade (7-9 vs 10-12)
+    const gradeGroup = getGradeGroup_(className);
+    if (gradeGroup) {
+      const allowedSubjects = getSubjectsForClass_(ss, className);
+      for (let i = 0; i < items.length; i++) {
+        const bn = items[i].bookName;
+        const okSubj = allowedSubjects.some(function (s) { return normalizeKhmer_(s) === normalizeKhmer_(bn); });
+        if (!okSubj) {
+          return {
+            ok: false,
+            error: 'មុខវិជ្ជា "' + bn + '" មិនមានសម្រាប់ថ្នាក់ ' + className +
+              ' ទេ។ មុខវិជ្ជាសម្រាប់ថ្នាក់ទី ' + (gradeGroup === '7-9' ? '7–9' : '10–12') +
+              ' គឺ៖ ' + allowedSubjects.join(', ') + '។'
+          };
+        }
+      }
+    }
+
     // 1. Find or create sheet tab for Class + Academic Year
     let sheet = findClassYearSheet_(ss, className, yearKhmer);
     let createdNewSheet = false;
@@ -346,10 +374,6 @@ function handleBorrow_(payload) {
     // 3. Ensure all subjects exist as columns on BOTH Borrow and Return sections
     let newSubjectsCount = 0;
     items.forEach(function (it) {
-      const addedToBooks = ensureSimpleListItem_(booksSheet, it.bookName, function (a, b) {
-        return normalizeKhmer_(a) === normalizeKhmer_(b);
-      });
-      if (addedToBooks) newSubjectsCount += 1;
       ensureSubjectColumns_(sheet, it.bookName);
     });
 
@@ -363,7 +387,7 @@ function handleBorrow_(payload) {
 
     // 5. Read layout & validate NO duplicate unreturned borrow BEFORE writing any cell
     const layout = getSheetSubjectLayout_(sheet);
-    const lastCol = Math.max(layout.returnSigCol, 18);
+    const lastCol = layout.returnSigCol;
     const currentRowVals = sheet.getRange(studentRow, 1, 1, lastCol).getDisplayValues()[0];
 
     for (let i = 0; i < items.length; i++) {
@@ -509,7 +533,7 @@ function handleReturn_(payload) {
       return { ok: false, error: 'ទម្រង់ក្បាលតារាងក្នុង Tab "' + sheet.getName() + '" មិនត្រឹមត្រូវទេ។' };
     }
 
-    const lastCol = Math.max(layout.returnSigCol, 18);
+    const lastCol = layout.returnSigCol;
     const rowVals = sheet.getRange(studentRow, 1, 1, lastCol).getDisplayValues()[0];
 
     // Validate ALL items BEFORE writing ANY cell
@@ -607,7 +631,7 @@ function createClassYearSheet_(ss, className, yearKhmer, yearAscii) {
   const tabName = sanitizeSheetName_(className + '_' + yearAscii);
   const templateSheet = ss.getSheetByName(CONFIG.TEMPLATE_SHEET_NAME);
 
-  if (templateSheet) {
+  if (templateSheet && doesTemplateMatchClassGrade_(ss, templateSheet, className)) {
     const newSheet = templateSheet.copyTo(ss);
     newSheet.setName(tabName);
     ss.setActiveSheet(newSheet);
@@ -615,7 +639,7 @@ function createClassYearSheet_(ss, className, yearKhmer, yearAscii) {
 
     // Clear old sample student rows while keeping logo/formatting
     const maxRows = Math.max(newSheet.getLastRow(), CONFIG.FIRST_STUDENT_ROW);
-    const maxCols = Math.max(newSheet.getLastColumn(), 18);
+    const maxCols = Math.max(newSheet.getLastColumn(), 14);
     if (maxRows >= CONFIG.FIRST_STUDENT_ROW) {
       newSheet.getRange(CONFIG.FIRST_STUDENT_ROW, 1, maxRows - CONFIG.FIRST_STUDENT_ROW + 1, maxCols).clearContent();
     }
@@ -629,9 +653,19 @@ function createClassYearSheet_(ss, className, yearKhmer, yearAscii) {
   return newSheet;
 }
 
+function doesTemplateMatchClassGrade_(ss, templateSheet, className) {
+  const layout = getSheetSubjectLayout_(templateSheet);
+  if (!layout.ok) return false;
+  const expected = getSubjectsForClass_(ss, className);
+  if (layout.borrowSubjects.length !== expected.length) return false;
+  return expected.every(function (subj) {
+    return Boolean(layout.borrowColByNorm[normalizeKhmer_(subj)] && layout.returnColByNorm[normalizeKhmer_(subj)]);
+  });
+}
+
 function hasMainBookTemplate_(sheet) {
   try {
-    const r7 = sheet.getRange(CONFIG.HEADER_GROUP_ROW, 1, 1, Math.max(sheet.getLastColumn(), 18)).getDisplayValues()[0].join(' ');
+    const r7 = sheet.getRange(CONFIG.HEADER_GROUP_ROW, 1, 1, Math.max(sheet.getLastColumn(), 14)).getDisplayValues()[0].join(' ');
     return r7.indexOf(CONFIG.BORROW_GROUP_TITLE) !== -1 && r7.indexOf(CONFIG.RETURN_GROUP_TITLE) !== -1;
   } catch (err) {
     return false;
@@ -640,16 +674,15 @@ function hasMainBookTemplate_(sheet) {
 
 function applyMainBookTemplate_(sheet, className, yearKhmer) {
   const ss = sheet.getParent();
-  const subjects = readSimpleList_(getOrCreateBooksSheet_(ss));
-  const subjList = subjects.length > 0 ? subjects : CONFIG.DEFAULT_SUBJECTS;
+  const subjList = getSubjectsForClass_(ss, className);
   const numSubj = subjList.length;
 
   const borrowStartCol = CONFIG.FIRST_SUBJECT_COL; // Col C (3)
-  const borrowEndCol = borrowStartCol + numSubj - 1; // default Col I (9)
-  const borrowSigCol = borrowEndCol + 1;             // default Col J (10)
-  const returnStartCol = borrowSigCol + 1;           // default Col K (11)
-  const returnEndCol = returnStartCol + numSubj - 1; // default Col Q (17)
-  const returnSigCol = returnEndCol + 1;             // default Col R (18)
+  const borrowEndCol = borrowStartCol + numSubj - 1;
+  const borrowSigCol = borrowEndCol + 1;
+  const returnStartCol = borrowSigCol + 1;
+  const returnEndCol = returnStartCol + numSubj - 1;
+  const returnSigCol = returnEndCol + 1;
   const totalCols = returnSigCol;
 
   if (sheet.getMaxColumns() < totalCols) {
@@ -660,8 +693,8 @@ function applyMainBookTemplate_(sheet, className, yearKhmer) {
   sheet.setColumnWidth(1, 44);  // ល.រ
   sheet.setColumnWidth(2, 175); // គោត្តនាម.នាម
   for (let i = 0; i < numSubj; i++) {
-    sheet.setColumnWidth(borrowStartCol + i, 56);
-    sheet.setColumnWidth(returnStartCol + i, 56);
+    sheet.setColumnWidth(borrowStartCol + i, 58);
+    sheet.setColumnWidth(returnStartCol + i, 58);
   }
   sheet.setColumnWidth(borrowSigCol, 64);
   sheet.setColumnWidth(returnSigCol, 64);
@@ -677,7 +710,7 @@ function applyMainBookTemplate_(sheet, className, yearKhmer) {
   sheet.setRowHeight(8, 98); // tall enough for rotated Khmer subject names
 
   // Break old merges in header rows 1-8
-  sheet.getRange(1, 1, 8, totalCols).breakApart();
+  sheet.getRange(1, 1, 8, Math.max(sheet.getLastColumn(), totalCols)).breakApart();
 
   // ---- Optional School Logo (Top-Left) ----
   if (CONFIG.SCHOOL_LOGO_URL && !sheetHasOverGridImages_(sheet)) {
@@ -687,11 +720,11 @@ function applyMainBookTemplate_(sheet, className, yearKhmer) {
     } catch (ignore) {}
   }
 
-  // ---- Top Right: National Motto (Rows 1-3, last 6 cols) ----
-  const mottoStartCol = Math.max(totalCols - 5, 10);
-  const mottoWidth = totalCols - mottoStartCol + 1;
+  // ---- Top Right: National Motto (Rows 1-3) ----
+  const mottoWidth = totalCols <= 15 ? 5 : 6;
+  const mottoStartCol = Math.max(totalCols - mottoWidth + 1, 10);
 
-  sheet.getRange(1, mottoStartCol, 1, mottoWidth).merge()
+  sheet.getRange(1, mottoStartCol, 1, totalCols - mottoStartCol + 1).merge()
     .setValue('ព្រះរាជាណាចក្រកម្ពុជា')
     .setFontFamily('Moul')
     .setFontSize(11)
@@ -699,7 +732,7 @@ function applyMainBookTemplate_(sheet, className, yearKhmer) {
     .setHorizontalAlignment('center')
     .setVerticalAlignment('middle');
 
-  sheet.getRange(2, mottoStartCol, 1, mottoWidth).merge()
+  sheet.getRange(2, mottoStartCol, 1, totalCols - mottoStartCol + 1).merge()
     .setValue('ជាតិ សាសនា ព្រះមហាក្សត្រ')
     .setFontFamily('Moul')
     .setFontSize(10)
@@ -707,7 +740,7 @@ function applyMainBookTemplate_(sheet, className, yearKhmer) {
     .setHorizontalAlignment('center')
     .setVerticalAlignment('middle');
 
-  sheet.getRange(3, mottoStartCol, 1, mottoWidth).merge()
+  sheet.getRange(3, mottoStartCol, 1, totalCols - mottoStartCol + 1).merge()
     .setValue('•••❖•••')
     .setFontSize(8)
     .setHorizontalAlignment('center')
@@ -838,7 +871,7 @@ function applyMainBookTemplate_(sheet, className, yearKhmer) {
 }
 
 function updateTemplateHeaderLabels_(sheet, className, yearKhmer, totalColsOpt) {
-  const totalCols = totalColsOpt || Math.max(sheet.getLastColumn(), 18);
+  const totalCols = totalColsOpt || Math.max(sheet.getLastColumn(), 14);
   const classDisplay = formatClassHeaderText_(className);
 
   sheet.getRange(4, 1, 1, 4).breakApart().merge()
@@ -865,8 +898,10 @@ function updateTemplateHeaderLabels_(sheet, className, yearKhmer, totalColsOpt) 
     .setHorizontalAlignment('center')
     .setVerticalAlignment('middle');
 
-  const titleEndCol = Math.min(totalCols - 6, 12);
-  const titleWidth = Math.max(titleEndCol - 5 + 1, 6);
+  const mottoWidth = totalCols <= 15 ? 5 : 6;
+  const mottoStartCol = Math.max(totalCols - mottoWidth + 1, 10);
+  const titleEndCol = mottoStartCol - 1;
+  const titleWidth = Math.max(titleEndCol - 5 + 1, 4);
 
   sheet.getRange(5, 5, 1, titleWidth).breakApart().merge()
     .setValue(CONFIG.REPORT_TITLE)
@@ -886,7 +921,7 @@ function updateTemplateHeaderLabels_(sheet, className, yearKhmer, totalColsOpt) 
 }
 
 function getSheetSubjectLayout_(sheet) {
-  const lastCol = Math.max(sheet.getLastColumn(), 18);
+  const lastCol = Math.max(sheet.getLastColumn(), 14);
   const subRow = sheet.getRange(CONFIG.HEADER_SUB_ROW, 1, 1, lastCol).getDisplayValues()[0];
 
   const sigCols = [];
@@ -1084,8 +1119,8 @@ function appendNewStudent_(sheet, studentName) {
   const newRow = Math.max(lastStudentRow + 1, CONFIG.FIRST_STUDENT_ROW);
   const nextNumber = newRow - CONFIG.FIRST_STUDENT_ROW + 1;
   const layout = getSheetSubjectLayout_(sheet);
-  const lastCol = layout.ok ? layout.returnSigCol : Math.max(sheet.getLastColumn(), 18);
-  const borrowEnd = layout.ok ? layout.borrowSigCol - 1 : 9;
+  const lastCol = layout.ok ? layout.returnSigCol : Math.max(sheet.getLastColumn(), 14);
+  const borrowEnd = layout.ok ? layout.borrowSigCol - 1 : 7;
 
   if (newRow > sheet.getMaxRows()) {
     sheet.insertRowAfter(sheet.getMaxRows());
@@ -1114,20 +1149,90 @@ function getOrCreateBooksSheet_(ss) {
   let sheet = ss.getSheetByName(CONFIG.BOOKS_SHEET_NAME);
   if (!sheet) {
     sheet = ss.insertSheet(CONFIG.BOOKS_SHEET_NAME);
-    sheet.getRange(1, 1).setValue('ឈ្មោះសៀវភៅ')
+    sheet.getRange(1, 1, 1, 2).setValues([['ថ្នាក់ 7–9', 'ថ្នាក់ 10–12']])
       .setFontFamily('Kantumruy Pro')
       .setFontWeight('bold')
       .setBackground('#b4dce6')
-      .setHorizontalAlignment('center');
-    sheet.setColumnWidth(1, 240);
+      .setHorizontalAlignment('center')
+      .setBorder(true, true, true, true, true, true, '#000000', SpreadsheetApp.BorderStyle.SOLID);
+    sheet.setColumnWidth(1, 200);
+    sheet.setColumnWidth(2, 200);
     sheet.setFrozenRows(1);
 
-    const rows = CONFIG.DEFAULT_SUBJECTS.map(function (s) { return [s]; });
-    sheet.getRange(2, 1, rows.length, 1).setValues(rows)
+    const s79 = CONFIG.SUBJECTS_GRADE_7_9;
+    const s1012 = CONFIG.SUBJECTS_GRADE_10_12;
+    const maxLen = Math.max(s79.length, s1012.length);
+    const rows = [];
+    for (let i = 0; i < maxLen; i++) {
+      rows.push([s79[i] || '', s1012[i] || '']);
+    }
+    sheet.getRange(2, 1, rows.length, 2).setValues(rows)
       .setFontFamily('Kantumruy Pro')
-      .setFontSize(10.5);
+      .setFontSize(10.5)
+      .setHorizontalAlignment('center')
+      .setBorder(true, true, true, true, true, true, '#000000', SpreadsheetApp.BorderStyle.SOLID);
   }
   return sheet;
+}
+
+function readSubjectsByGrade_(booksSheet) {
+  const lastRow = booksSheet.getLastRow();
+  const headerA = lastRow >= 1 ? cleanText_(booksSheet.getRange(1, 1).getDisplayValue()) : '';
+  const hasTwoCols = booksSheet.getLastColumn() >= 2 && headerA.indexOf('7') !== -1;
+
+  if (!hasTwoCols || lastRow < 2) {
+    return {
+      '7-9': CONFIG.SUBJECTS_GRADE_7_9.slice(),
+      '10-12': CONFIG.SUBJECTS_GRADE_10_12.slice()
+    };
+  }
+
+  const vals = booksSheet.getRange(2, 1, lastRow - 1, 2).getDisplayValues();
+  const g79 = [];
+  const g1012 = [];
+  vals.forEach(function (r) {
+    const a = cleanText_(r[0]);
+    const b = cleanText_(r[1]);
+    if (a) g79.push(a);
+    if (b) g1012.push(b);
+  });
+
+  return {
+    '7-9': g79.length > 0 ? getUniqueSubjectsList_(g79) : CONFIG.SUBJECTS_GRADE_7_9.slice(),
+    '10-12': g1012.length > 0 ? getUniqueSubjectsList_(g1012) : CONFIG.SUBJECTS_GRADE_10_12.slice()
+  };
+}
+
+function getUniqueSubjectsList_(arr) {
+  const seen = {};
+  const out = [];
+  arr.forEach(function (item) {
+    const t = cleanText_(item);
+    if (!t) return;
+    const key = normalizeKhmer_(t);
+    if (seen[key]) return;
+    seen[key] = true;
+    out.push(t);
+  });
+  return out;
+}
+
+function getGradeGroup_(className) {
+  const ascii = toAsciiDigits_(cleanText_(className));
+  const m = ascii.match(/^(\d{1,2})/);
+  if (!m) return '';
+  const grade = Number(m[1]);
+  if (grade >= 7 && grade <= 9) return '7-9';
+  if (grade >= 10 && grade <= 12) return '10-12';
+  return '';
+}
+
+function getSubjectsForClass_(ss, className) {
+  const byGrade = readSubjectsByGrade_(getOrCreateBooksSheet_(ss));
+  const group = getGradeGroup_(className);
+  if (group === '7-9') return byGrade['7-9'];
+  if (group === '10-12') return byGrade['10-12'];
+  return byGrade['10-12'];
 }
 
 function getOrCreateYearsSheet_(ss) {
