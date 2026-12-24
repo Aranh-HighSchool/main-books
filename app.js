@@ -37,7 +37,7 @@
   };
 
   const API_URL = String((window.APP_CONFIG && window.APP_CONFIG.APPS_SCRIPT_URL) || '').trim();
-  const CACHE_KEY = 'aranh_main_books_cache_v3';
+  const CACHE_KEY = 'aranh_main_books_cache_v4';
 
   const state = {
     mode: 'borrow',
@@ -360,7 +360,7 @@
       getItems: () => getSubjectsForClass(el.borrowClass.value).map((b) => ({ value: b, label: b })),
       newBadgeText: '',
       newBadgeClass: '',
-      emptyText: 'មុខវិជ្ជានេះមិនមានសម្រាប់ថ្នាក់ដែលបានជ្រើសទេ។',
+      emptyText: 'សូមជ្រើសរើសថ្នាក់ជាមុនសិន (7–9 ឬ 10–12) — ឬមុខវិជ្ជានេះមិនមានសម្រាប់ថ្នាក់នេះទេ។',
       onSelect: (val) => {
         el.borrowBook.value = val;
         updateBorrowSubmitLabel();
@@ -388,7 +388,7 @@
       },
       newBadgeText: '',
       newBadgeClass: '',
-      emptyText: 'រកមិនឃើញមុខវិជ្ជានេះសម្រាប់ថ្នាក់នេះទេ',
+      emptyText: 'សូមជ្រើសរើសថ្នាក់ជាមុនសិន — ឬរកមិនឃើញមុខវិជ្ជានេះសម្រាប់ថ្នាក់នេះទេ។',
       onSelect: (val) => {
         el.returnBook.value = val;
         const found = state.borrowedItems.find((it) => normalizeKhmer(it.bookName) === normalizeKhmer(val));
@@ -1408,7 +1408,7 @@
     if (group === '10-12') {
       return state.subjectsByGrade['10-12'] || SUBJECTS_GRADE_10_12;
     }
-    return state.books;
+    return [];
   }
 
   function syncBooksForSelectedClass() {
