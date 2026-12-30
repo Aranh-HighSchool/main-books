@@ -421,55 +421,6 @@
           <div id="borrowedList" class="borrowed-list"></div>
         </div>
 
-        <!-- Optional Manual / Direct Book Selection on Return -->
-        <div class="book-entry-box book-entry-return">
-          <div class="book-entry-header">
-            <span class="book-entry-title">
-              <svg class="label-icon label-icon-green" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
-              </svg>
-              <span>ឬជ្រើសសៀវភៅ និងកូដសងផ្ទាល់</span>
-            </span>
-          </div>
-          <div class="form-row-book">
-            <div class="field combobox-field" data-combo="returnBook">
-              <label for="returnBook">ឈ្មោះសៀវភៅ</label>
-              <div class="combobox-anchor">
-                <div class="combobox-wrap">
-                  <input
-                    type="text"
-                    id="returnBook"
-                    placeholder="រើសមុខវិជ្ជា..."
-                    aria-autocomplete="list"
-                    aria-controls="returnBookDropdown"
-                  />
-                  <button
-                    type="button"
-                    id="toggleReturnBook"
-                    class="combobox-btn"
-                    aria-label="បើកបញ្ជីឈ្មោះសៀវភៅ"
-                  >
-                    <svg class="chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="m6 9 6 6 6-6" />
-                    </svg>
-                  </button>
-                </div>
-                <div id="returnBookDropdown" class="combobox-dropdown hidden" role="listbox"></div>
-              </div>
-            </div>
-
-            <div class="field">
-              <label for="returnCode">កូដសៀវភៅ</label>
-              <input
-                type="text"
-                id="returnCode"
-                inputmode="text"
-                placeholder="ឧ. 9778"
-              />
-            </div>
-          </div>
-        </div>
-
         <button type="submit" id="returnSubmitBtn" class="btn-submit btn-return">
           <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />

@@ -372,35 +372,37 @@
     });
 
     // Return Manual Book Name combobox (auto-fills borrowed code if found!)
-    bindCombobox({
-      input: el.returnBook,
-      toggleBtn: el.toggleReturnBook,
-      dropdown: el.returnBookDropdown,
-      getItems: () => {
-        if (state.borrowedItems.length > 0) {
-          return state.borrowedItems.map((it) => ({
-            value: it.bookName,
-            label: it.bookName,
-            badge: 'កូដ ' + it.bookCode
-          }));
+    if (el.returnBook && el.toggleReturnBook && el.returnBookDropdown) {
+      bindCombobox({
+        input: el.returnBook,
+        toggleBtn: el.toggleReturnBook,
+        dropdown: el.returnBookDropdown,
+        getItems: () => {
+          if (state.borrowedItems.length > 0) {
+            return state.borrowedItems.map((it) => ({
+              value: it.bookName,
+              label: it.bookName,
+              badge: 'កូដ ' + it.bookCode
+            }));
+          }
+          return getSubjectsForClass(el.returnClass.value).map((b) => ({ value: b, label: b }));
+        },
+        newBadgeText: '',
+        newBadgeClass: '',
+        emptyText: 'សូមជ្រើសរើសថ្នាក់ជាមុនសិន — ឬរកមិនឃើញមុខវិជ្ជានេះសម្រាប់ថ្នាក់នេះទេ។',
+        onSelect: (val) => {
+          el.returnBook.value = val;
+          const found = state.borrowedItems.find((it) => normalizeKhmer(it.bookName) === normalizeKhmer(val));
+          if (found && found.bookCode && el.returnCode) {
+            el.returnCode.value = found.bookCode;
+          }
+          updateReturnSubmitLabel();
+        },
+        onInput: () => {
+          updateReturnSubmitLabel();
         }
-        return getSubjectsForClass(el.returnClass.value).map((b) => ({ value: b, label: b }));
-      },
-      newBadgeText: '',
-      newBadgeClass: '',
-      emptyText: 'សូមជ្រើសរើសថ្នាក់ជាមុនសិន — ឬរកមិនឃើញមុខវិជ្ជានេះសម្រាប់ថ្នាក់នេះទេ។',
-      onSelect: (val) => {
-        el.returnBook.value = val;
-        const found = state.borrowedItems.find((it) => normalizeKhmer(it.bookName) === normalizeKhmer(val));
-        if (found && found.bookCode) {
-          el.returnCode.value = found.bookCode;
-        }
-        updateReturnSubmitLabel();
-      },
-      onInput: () => {
-        updateReturnSubmitLabel();
-      }
-    });
+      });
+    }
 
     el.borrowCode.addEventListener('input', updateBorrowSubmitLabel);
     el.borrowCode.addEventListener('keydown', (e) => {
@@ -410,7 +412,7 @@
       }
     });
 
-    el.returnCode.addEventListener('input', updateReturnSubmitLabel);
+    if (el.returnCode) el.returnCode.addEventListener('input', updateReturnSubmitLabel);
 
     el.addBookBtn.addEventListener('click', () => {
       addCurrentBookToQueue();
@@ -571,8 +573,8 @@
 
   function collectReturnItemsForSubmit(strict) {
     const list = Object.keys(state.selectedReturnMap).map((k) => state.selectedReturnMap[k]);
-    const manualBook = cleanText(el.returnBook.value);
-    const manualCode = cleanText(el.returnCode.value);
+    const manualBook = el.returnBook ? cleanText(el.returnBook.value) : '';
+    const manualCode = el.returnCode ? cleanText(el.returnCode.value) : '';
 
     if (manualBook || manualCode) {
       if (strict && !manualBook) {
@@ -1286,8 +1288,8 @@
       updateBorrowNameHint();
     } else {
       el.returnName.value = '';
-      el.returnBook.value = '';
-      el.returnCode.value = '';
+      if (el.returnBook) el.returnBook.value = '';
+      if (el.returnCode) el.returnCode.value = '';
       state.borrowedItems = [];
       state.selectedReturnMap = {};
       el.borrowedListWrap.classList.add('hidden');
@@ -1429,10 +1431,10 @@
       el.borrowBook.value = '';
     }
 
-    const typedReturn = cleanText(el.returnBook.value);
+    const typedReturn = el.returnBook ? cleanText(el.returnBook.value) : '';
     if (typedReturn && state.borrowedItems.length === 0 && !isAllowed(typedReturn)) {
-      el.returnBook.value = '';
-      el.returnCode.value = '';
+      if (el.returnBook) el.returnBook.value = '';
+      if (el.returnCode) el.returnCode.value = '';
     }
 
     updateBorrowSubmitLabel();
